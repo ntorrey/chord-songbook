@@ -54,6 +54,10 @@ main{display:flex;flex-direction:column;height:100%;overflow:hidden}
 .s{display:flex;flex-direction:column}
 .s b{height:1.3em;font:700 .84em/1.3em var(--ui);color:var(--red);padding-right:.32em}
 .s span{min-height:1.35em}
+/* notes beside the chords, such as "riff 1" */
+.s b.n{font-weight:400;font-style:italic;color:var(--soft);white-space:nowrap}
+.tab{margin:.3em 0;overflow-x:auto;font:max(.66em,11px)/1.3 ui-monospace,Consolas,Menlo,monospace}
+.tn{margin:0;font:14px/1.4 var(--ui);color:var(--soft)}
 /* a hyphen fills the gap when a chord is wider than its syllable */
 .s.mid span{display:flex}
 .s.mid span::after{content:"";flex:1;background:linear-gradient(var(--soft),var(--soft)) center/calc(100% - .3em) .06em no-repeat}

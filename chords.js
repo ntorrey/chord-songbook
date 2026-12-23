@@ -94,44 +94,77 @@ const Chords = (() => {
 
   // ---------- song text ----------
   const FILL = /^(?:N\.?C\.?|[|:%\-–.]+|\(?[x×]\d+\)?|\d+[x×])$/i;
-  const isChordLine = l => {
-    const t = l.trim().split(/\s+/).filter(Boolean);
-    return t.some(x => parseChord(x)) && t.every(x => parseChord(x) || FILL.test(x));
-  };
-  const LABEL = /^\[?\s*((?:verse|chorus|refrain|bridge|intro|outro|pre-?chorus|tag|coda|ending|interlude|instrumental|solo|antiphon|response|doxology|hook)\b[^\]]{0,30}?)\s*:?\s*\]?\s*:?$/i;
+  // a chord row, cut into chords, bars, and notes such as "(riff 1)" or "x2"
+  const tokens = l => [...l.matchAll(/\([^()]*\)|\S+/g)].map(m => {
+    const s = m[0], chord = !!parseChord(s), note = !chord && /^\(.+\)$/.test(s) ? s.slice(1, -1).trim() : null;
+    return { at: m.index, s, chord, note, fill: !chord && FILL.test(s) };
+  });
+  const isChordLine = l => { const t = tokens(l); return t.some(x => x.chord) && t.every(x => x.chord || x.fill || x.note); };
+  // guitar tab: a string name, a bar, then mostly dashes; and the row of chords or counts right above it
+  const isTab = l => /^\s*(?:[A-Ga-g][#b♯♭]?)?\s*[|:‖]/.test(l) && (l.match(/[-–—]/g) || []).length >= 4 && !/\p{L}{4}/u.test(l);
+  const isTabHead = l => { const t = l.replace(/[()|]/g, ' ').trim().split(/\s+/); return !!t[0] && t.every(x => parseChord(x) || /^[\d+&e.]+$/.test(x)); };
+  const LABEL = /^\[?\s*((?:verse|chorus|refrain|bridge|intro|outro|pre-?chorus|tag|coda|ending|interlude|instrumental|solo|antiphon|response|doxology|hook|riff|lick|fill|break|tab)\b[^\]]{0,30}?)\s*:?\s*\]?\s*:?$/i;
   const sectionOf = l => {
     const b = /^\s*\[([^\]]+)\]\s*:?\s*$/.exec(l);
-    if (b && !parseChord(b[1].trim())) return b[1].trim();
+    if (b && b[1][0] !== '*' && !parseChord(b[1].trim())) return b[1].trim();
     const m = LABEL.exec(l.trim());
     return m && !/[,.;!?]/.test(m[1]) ? m[1] : null;
   };
   const untab = l => { let o = ''; for (const c of l) o += c === '\t' ? ' '.repeat(8 - o.length % 8) : c; return o; };
 
+  // A chord a letter or so off cannot be on a syllable of its own ("s[G]ong", "son[G]g"): move it to the
+  // start of the word. Real mid-word places ("A[G]mazing") have a vowel on both sides and stay.
+  function syllable(s, at) {
+    const before = /[\p{L}'’]*$/u.exec(s.slice(0, at))[0], after = /^[\p{L}'’]*/u.exec(s.slice(at))[0];
+    if (!before || !after) return at;
+    const v = x => (x.normalize('NFD').match(/[aeiouy]+/gi) || []).length;
+    return v(before) === 0 || (v(after) === 0 && v(before) === 1) || (before.length === 1 && s[at - 2] === '-') ? at - before.length : at;
+  }
+
   // "Chords above the words" -> "[G]chords in[C]side the words". Leaves ChordPro alone.
+  // Notes become [*riff 1] and tab goes between {sot} and {eot}, as ChordPro has them.
   function toChordPro(text) {
-    const L = text.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').split('\n').map(untab).map(l => l.trimEnd());
+    const L = text.replace(/\r\n?/g, '\n').replace(/[\u00a0\u2007\u202f]/g, ' ').replace(/[\u200b\ufeff]/g, '').split('\n').map(untab).map(l => l.trimEnd()).filter(l => !/^\s*```\w*$/.test(l));
     const out = [];
     for (let i = 0; i < L.length; i++) {
+      if (/^\s*\{\s*(sot|start_of_tab)\b/i.test(L[i])) {
+        while (i < L.length && !/^\s*\{\s*(eot|end_of_tab)\b/i.test(L[i])) out.push(L[i++]);
+        out.push('{eot}'); continue;
+      }
+      if (isTab(L[i]) || (L[i + 1] && isTab(L[i + 1]) && isTabHead(L[i]))) {
+        out.push('{sot}');
+        do out.push(L[i++]); while (i < L.length && (isTab(L[i]) || (L[i + 1] && isTab(L[i + 1]) && isTabHead(L[i]))));
+        out.push('{eot}'); i--; continue;
+      }
       if (!isChordLine(L[i]) || L[i].includes('[')) { out.push(L[i]); continue; }
-      const toks = [...L[i].matchAll(/\S+/g)].map(m => ({ at: m.index, s: m[0] }));
-      const nxt = L[i + 1];
-      const words = nxt && nxt.trim() && !isChordLine(nxt) && !sectionOf(nxt) && !/^\s*[{[]/.test(nxt) && !/\[[A-G][^\]]*\]/.test(nxt);
-      if (!words) { out.push(toks.map(t => parseChord(t.s) ? `[${t.s}]` : t.s).join(' ')); continue; }
-      let s = nxt.padEnd(Math.max(nxt.length, toks.at(-1).at)), r = '', p = 0;
-      for (const t of toks) { if (!parseChord(t.s)) continue; r += s.slice(p, t.at) + `[${t.s}]`; p = t.at; }
-      out.push(r + s.slice(p)); i++;
+      const toks = tokens(L[i]), nxt = L[i + 1];
+      const words = nxt && nxt.trim() && !isChordLine(nxt) && !isTab(nxt) && !sectionOf(nxt) && !/^\s*[{[]/.test(nxt) && !/\[[A-G*][^\]]*\]/.test(nxt);
+      if (!words) { out.push(toks.map(t => t.chord ? `[${t.s}]` : t.note ? `[*${t.note}]` : t.s).join(' ')); continue; }
+      const put = toks.filter(t => t.chord || t.note || /[a-z\d]/i.test(t.s));
+      let s = nxt.padEnd(Math.max(nxt.length, put.at(-1).at)), r = '', p = 0;
+      put.forEach((t, k) => {
+        // a chord over the space before a word belongs to that word
+        let at = t.at;
+        if (s.slice(0, at).trim() && s[at] === ' ' && /\S/.test(s[at + 1] || '') && (put[k + 1]?.at ?? Infinity) > at + 1) at++;
+        if (t.chord) at = Math.max(p, syllable(s, at));
+        r += s.slice(p, at) + (t.chord ? `[${t.s}]` : `[*${t.note || t.s}]`); p = at;
+      });
+      out.push((r + s.slice(p)).replace(/ {2,}/g, ' ')); i++;
     }
     return out.join('\n').replace(/^\n+|\s+$/g, '');
   }
 
   const DIR = /^\s*\{\s*([a-z_]+)\s*(?::\s*(.*?))?\s*\}\s*$/i;
   function parseSong(text) {
-    const lines = [], meta = {};
+    const lines = [], meta = {}; let tab = null;
     for (const raw of toChordPro(text).split('\n')) {
       const d = DIR.exec(raw);
+      if (tab && !(d && /^(eot|end_of_tab)$/i.test(d[1]))) { tab.rows.push(raw); continue; }
       if (d) {
         const k = d[1].toLowerCase(), v = d[2] || '';
-        if (k === 'title' || k === 't') meta.title = v;
+        if (/^(sot|start_of_tab)$/.test(k)) { if (v) lines.push({ type: 'section', text: v }); lines.push(tab = { type: 'tab', rows: [] }); }
+        else if (/^(eot|end_of_tab)$/.test(k)) tab = null;
+        else if (k === 'title' || k === 't') meta.title = v;
         else if (['artist', 'subtitle', 'st', 'composer'].includes(k)) meta.artist ||= v;
         else if (k === 'key') meta.key = v;
         else if (['comment', 'c', 'ci', 'comment_italic'].includes(k)) lines.push({ type: 'section', text: v });
@@ -148,9 +181,10 @@ const Chords = (() => {
       raw.split(/(\[[^\]]*\])/).forEach(p => {
         const c = /^\[(.*)\]$/.exec(p)?.[1].trim();
         if (c && parseChord(c)) segs.push({ chord: c, text: '' });
+        else if (c && /^\*./.test(c)) segs.push({ chord: '', note: c.slice(1).trim(), text: '' });
         else segs.at(-1).text += p;
       });
-      if (!segs[0].text) segs.shift();
+      if (!segs[0].text && segs.length > 1) segs.shift();
       lines.push({ type: 'line', segs });
     }
     const chords = lines.flatMap(l => l.segs || []).map(s => s.chord).filter(Boolean);

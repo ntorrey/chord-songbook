@@ -77,22 +77,23 @@ function drawList() {
 
 // ---------- song ----------
 function lineEl(segs, t) {
-  const row = el('div', 'l'), has = segs.some(s => s.chord);
+  const row = el('div', 'l'), has = segs.some(s => s.chord || s.note);
   let word = null;
-  const put = (chord, text) => {
+  const put = (chord, text, note) => {
     if (!word) { word = el('span', 'w'); row.append(word); }
     const s = el('span', 's');
-    if (has) s.append(el('b', '', chord ? C.pretty(t ? t.chord(chord) : chord) : ''));
+    if (has) s.append(el('b', '', chord ? C.pretty(t ? t.chord(chord) : chord) : note || ''));
+    if (note) s.firstChild.className = 'n';
     s.append(el('span', '', text)); word.append(s);
     return s;
   };
   segs.forEach((sg, i) => {
-    const parts = sg.text.match(/\S+\s*|\s+/g) || [''];
+    const parts = sg.text.match(/[^\s-]*-+(?=\S)|\S+\s*|\s+/g) || [''];
     const next = segs.slice(i + 1).find(x => x.text)?.text || '';
     parts.forEach((p, j) => {
       const inside = p ? /\p{L}$/u.test(p) : !!word;
-      const s = put(j ? '' : sg.chord, p);
-      if (/\s$/.test(p)) word = null;
+      const s = put(j ? '' : sg.chord, p, j ? '' : sg.note);
+      if (/[\s-]$/.test(p)) word = null;
       else if (inside && j === parts.length - 1 && /^\p{L}/u.test(next)) s.classList.add('mid');
     });
   });
@@ -111,6 +112,10 @@ function drawSong() {
     if (l.type === 'blank') { sec = null; continue; }
     if (l.type === 'section') { sec = el('section'); sec.append(el('h3', '', l.text)); out.push(sec); continue; }
     if (!sec) { sec = el('section'); out.push(sec); }
+    if (l.type === 'tab') {
+      if (cur.shift) sec.append(el('p', 'tn', `Tab is for the original key, ${C.pretty(C.keyName(p.key))}.`));
+      sec.append(el('pre', 'tab', l.rows.join('\n'))); continue;
+    }
     sec.append(lineEl(l.segs, t));
   }
   $('sheet').replaceChildren(...out);
@@ -188,6 +193,11 @@ $('paste').onclick = async () => {
     if (t.trim()) { $('f-text').value = C.toChordPro(t); $('err').textContent = ''; } else $('err').textContent = 'Nothing has been copied yet.';
   } catch { $('err').textContent = 'The browser did not allow pasting. Press and hold in the box below, then choose Paste.'; }
 };
+// turn a pasted sheet into song text at once, so it can be checked before saving
+$('f-text').addEventListener('paste', () => setTimeout(() => {
+  const b = $('f-text'), t = C.toChordPro(b.value);
+  if (t !== b.value) { b.value = t; b.scrollTop = 0; }
+}));
 $('cancel').onclick = () => $('editor').close();
 $('web').onclick = () => {
   const t = $('f-title').value.trim();
