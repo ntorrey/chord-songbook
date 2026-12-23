@@ -40,7 +40,7 @@ main{display:flex;flex-direction:column;height:100%;overflow:hidden}
 .top{display:flex;align-items:center;margin:0 -14px 12px}
 .top button{font-size:15px}.top button:not(.solid){color:var(--soft)}
 .grow{flex:1}
-#full,#more{display:grid;place-items:center;min-width:44px;padding:0}
+#full,#more,#scroll{display:grid;place-items:center;min-width:44px;padding:0}
 .top{position:relative}
 #menu{position:absolute;z-index:3;top:100%;right:6px;display:flex;flex-direction:column;min-width:168px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--bg);box-shadow:0 8px 24px #0004}
 #menu button{padding:0 14px;text-align:left;font-size:16px;color:var(--ink)}
@@ -61,6 +61,8 @@ main{display:flex;flex-direction:column;height:100%;overflow:hidden}
 .s span{min-height:1.35em}
 /* notes beside the chords, such as "riff 1" */
 .s b.n{font-weight:400;font-style:italic;color:var(--soft);white-space:nowrap}
+/* drawn sharp sign, a little above the baseline */
+.sh{height:.86em;width:.54em;margin:0 .03em;vertical-align:.02em;fill:none;stroke:currentColor}
 /* a hyphen fills the gap when a chord is wider than its syllable */
 .s.mid span{display:flex}
 .s.mid span::after{content:"";flex:1;background:linear-gradient(var(--soft),var(--soft)) center/calc(100% - .3em) .06em no-repeat}
@@ -107,20 +109,30 @@ dialog::backdrop{background:#0008}
  .fields{grid-template-columns:1fr 1fr}.fields label:first-child{grid-column:1/-1}
  #toast{bottom:140px}
 }
+/* slow scrolling */
+#scroller{display:flex;align-items:center;justify-content:center;gap:4px;border-top:1px solid var(--line);padding:4px 12px}
+#scroller button{min-width:48px;padding:0;font-size:22px}
+#play{display:grid;place-items:center;color:var(--red)}
+#play .wait,#play.on .go{display:none}#play.on .wait{display:inline}
+#speed{min-width:1.6em;text-align:center;font-weight:700;font-size:18px}
+#scroller button:disabled{opacity:.35}
 /* full screen: only the song */
 #unfull{display:none}
 body.full{display:block}
 body.full #library,body.full .top,body.full #bar{display:none}
 body.full #song{padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:calc(32px + env(safe-area-inset-bottom))}
 body.full #unfull{display:block;position:fixed;z-index:4;right:calc(16px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));background:var(--field);color:#fff;font-weight:600;min-height:50px;padding:0 20px;box-shadow:0 2px 12px #0006;opacity:0;visibility:hidden;transition:opacity .15s,visibility .15s}
-body.full.tapped #unfull{opacity:1;visibility:visible}
-@media(prefers-reduced-motion:reduce){body.full #unfull{transition:none}}
+body.full #scroller{display:flex!important;position:fixed;z-index:4;left:calc(16px + env(safe-area-inset-left));bottom:calc(20px + env(safe-area-inset-bottom));gap:0;padding:2px;border:1px solid var(--line);border-radius:10px;background:var(--bg);box-shadow:0 2px 12px #0006;opacity:0;visibility:hidden;transition:opacity .15s,visibility .15s}
+body.full #scroller .cap{display:none}
+body.full #scroller button{min-width:44px}
+body.full.tapped #unfull,body.full.tapped #scroller{opacity:1;visibility:visible}
+@media(prefers-reduced-motion:reduce){body.full #unfull,body.full #scroller{transition:none}}
 /* installed app: black at the top and bottom, matching the phone's own bars */
 @media not all and (display-mode:browser){#library header{background:#000}#library header .solid{color:#000}}
 @media print{
  :root{color-scheme:light}
  body,main,#song{display:block!important;height:auto;overflow:visible}
- #library,.top,#bar,#unfull,#toast{display:none!important}
+ #library,.top,#bar,#unfull,#scroller,body.full #scroller,#toast{display:none!important}
  #song{padding:0}
 }
 

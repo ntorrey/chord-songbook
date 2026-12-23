@@ -1,6 +1,11 @@
 {
 const $ = id => document.getElementById(id), C = Chords, STORE = 'chord-songbook-v1';
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+// Text with drawn sharp signs: fonts place ♯ at different heights, often too low.
+const SHARP = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+SHARP.setAttribute('viewBox', '0 0 10 16'); SHARP.setAttribute('class', 'sh'); SHARP.setAttribute('role', 'img'); SHARP.setAttribute('aria-label', '♯');
+SHARP.innerHTML = '<path d="M3.4 2v13.5M6.6.5V14" stroke-width="1.3"/><path d="M.8 6.7l8.4-2.3M.8 11.6l8.4-2.3" stroke-width="2.1"/>';
+const music = (e, txt) => { e.replaceChildren(...txt.split('♯').flatMap((x, i) => i ? [SHARP.cloneNode(true), x] : [x])); return e; };
 
 // ---------- saved data ----------
 let db;
@@ -53,7 +58,7 @@ function drawList() {
     a.href = '#' + encodeURIComponent(s.id);
     if (s === cur) a.setAttribute('aria-current', 'page');
     const line = n && !norm(s.title).includes(n) && parsed(s).plain.find(l => norm(l).includes(n));
-    a.append(el('b', '', s.title), el('i', '', t ? C.pretty(C.keyName(t.key)) : ''), el('small', '', line || s.artist || parsed(s).plain[0] || ''));
+    a.append(el('b', '', s.title), music(el('i'), t ? C.pretty(C.keyName(t.key)) : ''), el('small', '', line || s.artist || parsed(s).plain[0] || ''));
     return a;
   };
   box.replaceChildren(...hits.map(row));
@@ -88,7 +93,7 @@ function lineEl(segs, t) {
   const put = (chord, text, note) => {
     if (!word) { word = el('span', 'w'); row.append(word); }
     const s = el('span', 's');
-    if (has) s.append(el('b', '', chord ? C.pretty(t ? t.chord(chord) : chord) : note || ''));
+    if (has) s.append(music(el('b'), chord ? C.pretty(t ? t.chord(chord) : chord) : note || ''));
     if (note) s.firstChild.className = 'n';
     s.append(el('span', '', text)); word.append(s);
     return s;
@@ -133,7 +138,7 @@ function drawSong() {
   for (const b of $('style').children) { const on = b.dataset.s === db.style; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; }
   const sh = cur.shift || 0;
   $('reset').hidden = !sh;
-  if (sh) $('reset').textContent = `${sh > 0 ? '+' : '−'}${Math.abs(sh)} · back to ${C.pretty(C.keyName(p.key))}`;
+  if (sh) music($('reset'), `${sh > 0 ? '+' : '−'}${Math.abs(sh)} · back to ${C.pretty(C.keyName(p.key))}`);
 }
 const refresh = () => { save(); drawSong(); drawList(); };
 function route() {
@@ -141,7 +146,7 @@ function route() {
   setMenu(false);
   const prev = cur; cur = db.songs.find(s => s.id === id) || hymns?.find(s => s.id === id) || null;
   if (!cur && /^oh-\d+$/.test(id)) needHymns();
-  drawSong(); drawList(); if (cur !== prev) $('song').scrollTop = 0;
+  drawSong(); drawList(); if (cur !== prev) { closeScroll(); $('song').scrollTop = 0; }
 }
 const go = id => { const h = '#' + encodeURIComponent(id); if (location.hash === h) route(); else location.hash = h; };
 
@@ -173,12 +178,57 @@ $('more').onclick = () => setMenu($('menu').hidden);
 document.addEventListener('click', e => { if (!e.target.closest('#more')) setMenu(false); }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('menu').hidden) { setMenu(false); $('more').focus(); } });
 
+// ---------- slow scrolling ----------
+// Speeds 1 to 20 are kept for next time. The pace follows the text size, so a speed means the same number of lines a minute.
+let rolling = false, pos = 0, lastFrame = 0, holdUntil = 0, frame, awake = null;
+const speed = () => Math.min(20, Math.max(1, Math.round(db.speed) || 5));
+const roomLeft = () => { const s = $('song'); return s.scrollHeight - s.clientHeight - s.scrollTop; };
+function drawScroll() {
+  $('play').setAttribute('aria-label', rolling ? 'Pause scrolling' : 'Start scrolling'); $('play').classList.toggle('on', rolling);
+  $('speed').textContent = speed(); $('slower').disabled = speed() <= 1; $('faster').disabled = speed() >= 20;
+}
+// keeps the screen from switching off while the song scrolls
+async function stayAwake() {
+  if (!rolling || awake || !navigator.wakeLock) return;
+  try { const w = await navigator.wakeLock.request('screen'); if (!rolling || awake) return w.release(); awake = w; w.addEventListener('release', () => { if (awake === w) awake = null; }); } catch {}
+}
+function roll(now) {
+  if (!rolling) return;
+  const s = $('song'), dt = Math.min(500, now - lastFrame) / 1000; lastFrame = now;
+  // moved by hand: let that finish, then go on from there
+  if (Math.abs(s.scrollTop - pos) > 2) { pos = s.scrollTop; holdUntil = Math.max(holdUntil, now + 400); }
+  else if (now >= holdUntil) {
+    pos += speed() * db.size * .08 * dt; s.scrollTop = pos;
+    if (roomLeft() < 1) return setRoll(false);
+  }
+  frame = requestAnimationFrame(roll);
+}
+function setRoll(on) {
+  if (on && roomLeft() < 1) {
+    if (!$('song').scrollTop) { toast('The whole song already fits on the screen.'); on = false; } else $('song').scrollTop = 0;
+  }
+  cancelAnimationFrame(frame); rolling = on;
+  if (on) { pos = $('song').scrollTop; holdUntil = 0; lastFrame = performance.now(); frame = requestAnimationFrame(roll); stayAwake(); }
+  else if (awake) { awake.release().catch(() => {}); awake = null; }
+  drawScroll();
+}
+function closeScroll() { setRoll(false); $('scroller').hidden = true; }
+$('scroll').onclick = () => { if ($('scroller').hidden) { $('scroller').hidden = false; setRoll(true); } else closeScroll(); };
+$('play').onclick = () => setRoll(!rolling);
+const setSpeed = d => { db.speed = Math.min(20, Math.max(1, speed() + d)); write(); drawScroll(); };
+$('slower').onclick = () => setSpeed(-1);
+$('faster').onclick = () => setSpeed(1);
+$('scroller').addEventListener('click', () => { if (document.body.classList.contains('full')) showExit(); });
+$('song').addEventListener('touchstart', () => { holdUntil = Infinity; }, { passive: true });
+for (const t of ['touchend', 'touchcancel']) $('song').addEventListener(t, e => { if (!e.touches.length) { pos = $('song').scrollTop; holdUntil = performance.now() + 300; } }, { passive: true });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) stayAwake(); });
+
 // ---------- full screen ----------
 // Hides everything but the song. The browser's own full screen is used too where there is one (not on iPhone).
 let hideExit;
 function showExit(ms = 4000) {
   document.body.classList.add('tapped'); clearTimeout(hideExit);
-  hideExit = setTimeout(() => { if (document.activeElement !== $('unfull') || !$('unfull').matches(':focus-visible')) document.body.classList.remove('tapped'); }, ms);
+  hideExit = setTimeout(() => { if (!document.querySelector('#unfull:focus-visible,#scroller :focus-visible')) document.body.classList.remove('tapped'); }, ms);
 }
 function setFull(on) {
   if (on === document.body.classList.contains('full')) return;
@@ -393,5 +443,6 @@ $('install').onclick = () => { prompt_?.prompt(); $('install').hidden = true; };
 if (!location.hash && innerWidth > 760 && db.songs.length) history.replaceState(null, '', '#' + encodeURIComponent([...db.songs].sort((a, b) => a.title.localeCompare(b.title))[0].id));
 route();
 drawAccount(); sync();
+music($('style').children[1], '♯ sharp');
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
