@@ -102,10 +102,20 @@ dialog::backdrop{background:#0008}
  .fields{grid-template-columns:1fr 1fr}.fields label:first-child{grid-column:1/-1}
  #toast{bottom:140px}
 }
+/* full screen: only the song */
+#full{display:flex;align-items:center;gap:8px}
+#unfull{display:none}
+body.full{display:block}
+body.full #library,body.full .top,body.full #bar{display:none}
+body.full #song{padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+body.full #unfull{display:block;position:fixed;z-index:4;right:calc(16px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));background:var(--field);color:#fff;font-weight:600;min-height:50px;padding:0 20px;box-shadow:0 2px 12px #0006;opacity:0;visibility:hidden;transition:opacity .15s,visibility .15s}
+body.full.tapped #unfull{opacity:1;visibility:visible}
+@media(max-width:760px){#full span{display:none}#full{min-width:44px;justify-content:center}}
+@media(prefers-reduced-motion:reduce){body.full #unfull{transition:none}}
 @media print{
  :root{color-scheme:light}
  body,main,#song{display:block!important;height:auto;overflow:visible}
- #library,.top,#bar,#toast{display:none!important}
+ #library,.top,#bar,#unfull,#toast{display:none!important}
  #song{padding:0}
 }
 

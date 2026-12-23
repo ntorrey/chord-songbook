@@ -108,7 +108,7 @@ function lineEl(segs, t) {
 function drawSong() {
   document.body.classList.toggle('open', !!cur);
   $('song').hidden = $('bar').hidden = !cur; $('empty').hidden = !!cur;
-  if (!cur) { document.title = 'Chord songbook'; return; }
+  if (!cur) { setFull(false); document.title = 'Chord songbook'; return; }
   const p = parsed(cur), t = transposer(cur);
   document.title = cur.title;
   $('title').textContent = cur.title; $('artist').textContent = [cur.artist, cur.tune && 'Tune: ' + cur.tune].filter(Boolean).join(' · ');
@@ -165,6 +165,28 @@ $('keep').onclick = () => {
 $('back').onclick = () => { location.hash = ''; };
 $('search').oninput = () => { browse = false; drawList(); };
 $('print').onclick = () => print();
+
+// ---------- full screen ----------
+// Hides everything but the song. The browser's own full screen is used too where there is one (not on iPhone).
+let hideExit;
+function showExit(ms = 4000) {
+  document.body.classList.add('tapped'); clearTimeout(hideExit);
+  hideExit = setTimeout(() => { if (document.activeElement !== $('unfull') || !$('unfull').matches(':focus-visible')) document.body.classList.remove('tapped'); }, ms);
+}
+function setFull(on) {
+  if (on === document.body.classList.contains('full')) return;
+  document.body.classList.toggle('full', on); document.body.classList.remove('tapped');
+  if (on) { showExit(); document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); }
+  else { clearTimeout(hideExit); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); $('full').focus({ preventScroll: true }); }
+}
+$('full').onclick = () => setFull(true);
+$('unfull').onclick = () => setFull(false);
+$('song').addEventListener('click', e => {
+  if (!document.body.classList.contains('full') || e.target.closest('a,button')) return;
+  if (document.body.classList.contains('tapped')) { clearTimeout(hideExit); document.body.classList.remove('tapped'); } else showExit();
+});
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) setFull(false); });
+document.addEventListener('keydown', e => { if (document.body.classList.contains('full')) { if (e.key === 'Escape') setFull(false); else if (e.key === 'Tab') showExit(); } });
 
 // ---------- toast ----------
 let timer;
