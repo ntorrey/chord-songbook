@@ -40,6 +40,11 @@ main{display:flex;flex-direction:column;height:100%;overflow:hidden}
 .top{display:flex;align-items:center;margin:0 -14px 12px}
 .top button{font-size:15px}.top button:not(.solid){color:var(--soft)}
 .grow{flex:1}
+#full,#more{display:grid;place-items:center;min-width:44px;padding:0}
+.top{position:relative}
+#menu{position:absolute;z-index:3;top:100%;right:6px;display:flex;flex-direction:column;min-width:168px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--bg);box-shadow:0 8px 24px #0004}
+#menu button{padding:0 14px;text-align:left;font-size:16px;color:var(--ink)}
+#menu #del{color:var(--red)}
 #back{display:none}
 #title{font:700 clamp(28px,4vw,42px)/1.08 var(--read)}
 #artist{margin:6px 0 0;color:var(--soft)}
@@ -103,15 +108,15 @@ dialog::backdrop{background:#0008}
  #toast{bottom:140px}
 }
 /* full screen: only the song */
-#full{display:flex;align-items:center;gap:8px}
 #unfull{display:none}
 body.full{display:block}
 body.full #library,body.full .top,body.full #bar{display:none}
 body.full #song{padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:calc(32px + env(safe-area-inset-bottom))}
 body.full #unfull{display:block;position:fixed;z-index:4;right:calc(16px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));background:var(--field);color:#fff;font-weight:600;min-height:50px;padding:0 20px;box-shadow:0 2px 12px #0006;opacity:0;visibility:hidden;transition:opacity .15s,visibility .15s}
 body.full.tapped #unfull{opacity:1;visibility:visible}
-@media(max-width:760px){#full span{display:none}#full{min-width:44px;justify-content:center}}
 @media(prefers-reduced-motion:reduce){body.full #unfull{transition:none}}
+/* installed app: black at the top and bottom, matching the phone's own bars */
+@media not all and (display-mode:browser){#library header{background:#000}#library header .solid{color:#000}}
 @media print{
  :root{color-scheme:light}
  body,main,#song{display:block!important;height:auto;overflow:visible}

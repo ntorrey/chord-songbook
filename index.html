@@ -5,11 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chord songbook</title>
 <meta name="description" content="Lyrics with chords, in any key.">
-<meta name="theme-color" content="#a3182b">
+<meta name="theme-color" content="#a3182b" media="(display-mode: browser)">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <aside id="library">
@@ -33,11 +35,14 @@
       <button id="back" aria-label="Back to all songs">‹ Songs</button>
       <span class="grow"></span>
       <button id="keep" class="solid" hidden>Add to songbook</button>
-      <button id="full" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg><span>Full screen</span></button>
-      <button id="edit">Edit</button>
-      <button id="print">Print</button>
-      <button id="export">Export</button>
-      <button id="del">Delete</button>
+      <button id="full" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg></button>
+      <button id="more" aria-label="Song options" title="Song options" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
+      <div id="menu" hidden>
+        <button id="edit">Edit</button>
+        <button id="print">Print</button>
+        <button id="export">Export</button>
+        <button id="del">Delete</button>
+      </div>
     </div>
     <h2 id="title"></h2>
     <p id="artist"></p>
@@ -124,10 +129,10 @@ A[G]mazing [C]grace how [G]sweet"></textarea></label>
 <input type="file" id="file" multiple hidden accept=".musicxml,.xml,.mxl,.cho,.crd,.chopro,.chordpro,.pro,.txt,application/octet-stream,text/plain,text/xml">
 <input type="file" id="bfile" hidden accept=".json,application/json">
 <div id="toast" role="status" hidden><span></span><button hidden>Undo</button></div>
-<script src="sync.js"></script>
-<script src="chords.js"></script>
-<script src="musicxml.js"></script>
-<script src="songs.js"></script>
-<script src="app.js"></script>
+<script src="sync.js?v=8"></script>
+<script src="chords.js?v=8"></script>
+<script src="musicxml.js?v=8"></script>
+<script src="songs.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

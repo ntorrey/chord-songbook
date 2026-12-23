@@ -138,6 +138,7 @@ function drawSong() {
 const refresh = () => { save(); drawSong(); drawList(); };
 function route() {
   let id = ''; try { id = decodeURIComponent(location.hash.slice(1)); } catch {}
+  setMenu(false);
   const prev = cur; cur = db.songs.find(s => s.id === id) || hymns?.find(s => s.id === id) || null;
   if (!cur && /^oh-\d+$/.test(id)) needHymns();
   drawSong(); drawList(); if (cur !== prev) $('song').scrollTop = 0;
@@ -166,6 +167,12 @@ $('back').onclick = () => { location.hash = ''; };
 $('search').oninput = () => { browse = false; drawList(); };
 $('print').onclick = () => print();
 
+// ---------- song menu ----------
+const setMenu = on => { $('menu').hidden = !on; $('more').setAttribute('aria-expanded', on); };
+$('more').onclick = () => setMenu($('menu').hidden);
+document.addEventListener('click', e => { if (!e.target.closest('#more')) setMenu(false); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('menu').hidden) { setMenu(false); $('more').focus(); } });
+
 // ---------- full screen ----------
 // Hides everything but the song. The browser's own full screen is used too where there is one (not on iPhone).
 let hideExit;
@@ -176,8 +183,8 @@ function showExit(ms = 4000) {
 function setFull(on) {
   if (on === document.body.classList.contains('full')) return;
   document.body.classList.toggle('full', on); document.body.classList.remove('tapped');
-  if (on) { showExit(); document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); }
-  else { clearTimeout(hideExit); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); $('full').focus({ preventScroll: true }); }
+  if (on) { showExit(); document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}); }
+  else { clearTimeout(hideExit); if (document.fullscreenElement) document.exitFullscreen()?.catch(() => {}); $('full').focus({ preventScroll: true }); }
 }
 $('full').onclick = () => setFull(true);
 $('unfull').onclick = () => setFull(false);
