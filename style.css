@@ -27,6 +27,9 @@ h1{font:700 28px/1 var(--read)}
 #list b{font:600 18px/1.25 var(--read)}
 #list i{font:600 15px/1.5 var(--ui);color:var(--red)}
 #list small{grid-column:1/-1;font-size:14px;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list h2{margin:18px 10px 4px;font:600 15px/1.4 var(--ui);color:var(--soft);border-top:1px solid var(--line);padding-top:14px}
+#list .wide{margin:8px 10px;border:1px solid var(--line);max-width:calc(100% - 20px);white-space:normal;text-align:left}
+#credit{max-width:60ch;font-size:14px;color:var(--soft)}#credit a{color:var(--red)}
 #list p{padding:0 10px;color:var(--soft)}
 #library footer{display:flex;flex-wrap:wrap;border-top:1px solid var(--line);padding:4px 6px calc(4px + env(safe-area-inset-bottom))}
 #library footer button{padding:0 10px;font-size:14px;color:var(--soft)}
@@ -35,7 +38,7 @@ main{display:flex;flex-direction:column;height:100%;overflow:hidden}
 #song{flex:1;overflow-y:auto;padding:12px clamp(16px,5vw,64px) 48px}
 #empty{flex:1;display:grid;place-items:center;color:var(--soft)}
 .top{display:flex;align-items:center;margin:0 -14px 12px}
-.top button{color:var(--soft);font-size:15px}
+.top button{font-size:15px}.top button:not(.solid){color:var(--soft)}
 .grow{flex:1}
 #back{display:none}
 #title{font:700 clamp(28px,4vw,42px)/1.08 var(--read)}

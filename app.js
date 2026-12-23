@@ -24,23 +24,54 @@ const parsed = s => {
 const transposer = s => { const k = parsed(s).key; return k && C.makeTransposer(k, s.shift || 0, db.style); };
 
 // ---------- library ----------
+// The free hymn library is fetched once, when first needed, and is then kept for offline use.
+let hymns = null, hymnState = '', browse = false;
+async function loadHymns() {
+  if (hymns || hymnState === 'loading') return;
+  hymnState = 'loading';
+  try {
+    const r = await fetch('hymns.json'); if (!r.ok) throw 0;
+    hymns = (await r.json()).songs.map(s => ({ ...s, shift: 0, online: true, hay: ' ' + norm([s.title, s.tune, s.artist, s.text.replace(/\[[^\]\n]*\]/g, '')].join(' ')) }));
+    hymnState = '';
+  } catch { hymnState = 'failed'; }
+}
+const needHymns = () => { if (!hymns && hymnState !== 'loading') loadHymns().then(route); };
 const norm = s => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}' ]/gu, ' ').replace(/ +/g, ' ').toLowerCase().trim();
 function drawList() {
   const q = $('search').value.trim(), n = norm(q), box = $('list');
+  if (n.length > 1 || browse) needHymns();
   const hits = db.songs.filter(s => !n || norm([s.title, s.artist, ...parsed(s).plain].join(' ')).includes(n))
     .sort((a, b) => (n ? norm(b.title).includes(n) - norm(a.title).includes(n) : 0) || a.title.localeCompare(b.title));
-  box.replaceChildren(...hits.map(s => {
+  const row = s => {
     const a = el('a'), t = transposer(s);
     a.href = '#' + encodeURIComponent(s.id);
     if (s === cur) a.setAttribute('aria-current', 'page');
     const line = n && !norm(s.title).includes(n) && parsed(s).plain.find(l => norm(l).includes(n));
     a.append(el('b', '', s.title), el('i', '', t ? C.pretty(C.keyName(t.key)) : ''), el('small', '', line || s.artist || parsed(s).plain[0] || ''));
     return a;
-  }));
-  if (!hits.length) {
-    box.append(el('p', '', q ? `“${q}” is not in your songbook yet.` : 'Your songbook is empty.'));
-    const b = el('button', 'solid', q ? 'Add this song' : 'Add a song'); b.style.marginLeft = '10px';
-    b.onclick = () => openEditor(null, { title: q }); box.append(b);
+  };
+  box.replaceChildren(...hits.map(row));
+  if (!hits.length) box.append(el('p', '', q ? 'Not in your songbook yet.' : 'Your songbook is empty.'));
+  if (!q && !browse) {
+    const b = el('button', 'wide', 'Browse free hymns online'); b.onclick = () => { browse = true; drawList(); }; box.append(b);
+    return;
+  }
+  // same hymn already in the songbook: leave it out here
+  const have = new Set(db.songs.map(s => s.from).filter(Boolean));
+  const words = n.split(' ').filter(Boolean);
+  const found = (hymns || []).filter(s => !have.has(s.id) && words.every(w => s.hay.includes(' ' + w)))
+    .map(s => ({ s, rank: norm(s.title).startsWith(n) ? 0 : norm(s.title).includes(n) ? 1 : s.hay.includes(n) ? 2 : 3 })).sort((a, b) => a.rank - b.rank).map(x => x.s);
+  box.append(el('h2', '', 'Free hymns online'));
+  if (hymnState === 'loading') box.append(el('p', '', 'Searching…'));
+  else if (hymnState === 'failed') {
+    box.append(el('p', '', location.protocol === 'file:' ? 'Online hymns work on the web version of this app.' : 'The hymn library could not be reached.'));
+    if (location.protocol !== 'file:') { const b = el('button', 'wide', 'Try again'); b.onclick = () => { hymnState = ''; drawList(); }; box.append(b); }
+  } else if (!found.length) box.append(el('p', '', 'No match.'));
+  box.append(...found.map(row));
+  if (q) {
+    box.append(el('h2', '', 'Any other song'));
+    box.append(el('p', '', 'Look it up on the web, copy the chords and words, then paste them here.'));
+    const b = el('button', 'wide', `Find “${q}”`); b.onclick = () => openEditor(null, { title: q }); box.append(b);
   }
 }
 
@@ -73,7 +104,8 @@ function drawSong() {
   if (!cur) { document.title = 'Chord songbook'; return; }
   const p = parsed(cur), t = transposer(cur);
   document.title = cur.title;
-  $('title').textContent = cur.title; $('artist').textContent = cur.artist || '';
+  $('title').textContent = cur.title; $('artist').textContent = [cur.artist, cur.tune && 'Tune: ' + cur.tune].filter(Boolean).join(' · ');
+  $('keep').hidden = !cur.online; $('edit').hidden = $('del').hidden = !!cur.online; $('credit').hidden = !cur.online && !cur.from;
   const out = []; let sec = null;
   for (const l of p.lines) {
     if (l.type === 'blank') { sec = null; continue; }
@@ -99,7 +131,8 @@ function drawSong() {
 const refresh = () => { save(); drawSong(); drawList(); };
 function route() {
   let id = ''; try { id = decodeURIComponent(location.hash.slice(1)); } catch {}
-  const prev = cur; cur = db.songs.find(s => s.id === id) || null;
+  const prev = cur; cur = db.songs.find(s => s.id === id) || hymns?.find(s => s.id === id) || null;
+  if (!cur && /^oh-\d+$/.test(id)) needHymns();
   drawSong(); drawList(); if (cur !== prev) $('song').scrollTop = 0;
 }
 const go = id => { const h = '#' + encodeURIComponent(id); if (location.hash === h) route(); else location.hash = h; };
@@ -118,8 +151,12 @@ $('style').onkeydown = e => {
 const size = d => { db.size = Math.min(40, Math.max(14, db.size + d)); save(); drawSong(); };
 $('smaller').onclick = () => size(-2);
 $('bigger').onclick = () => size(2);
+$('keep').onclick = () => {
+  const { id, title, artist, tune, key, text, shift } = cur, s = { id: newId(), from: id, title, artist, tune, key, text, shift };
+  db.songs.push(s); cur.shift = 0; save(); go(s.id); toast(`Added “${title}” to your songbook.`);
+};
 $('back').onclick = () => { location.hash = ''; };
-$('search').oninput = drawList;
+$('search').oninput = () => { browse = false; drawList(); };
 $('print').onclick = () => print();
 
 // ---------- toast ----------
@@ -144,6 +181,13 @@ function openEditor(song, fill = {}) {
 }
 $('add').onclick = () => openEditor(null, { title: $('list').querySelector('a') ? '' : $('search').value.trim() });
 $('edit').onclick = () => openEditor(cur);
+$('paste').hidden = !navigator.clipboard?.readText;
+$('paste').onclick = async () => {
+  try {
+    const t = await navigator.clipboard.readText();
+    if (t.trim()) { $('f-text').value = C.toChordPro(t); $('err').textContent = ''; } else $('err').textContent = 'Nothing has been copied yet.';
+  } catch { $('err').textContent = 'The browser did not allow pasting. Press and hold in the box below, then choose Paste.'; }
+};
 $('cancel').onclick = () => $('editor').close();
 $('web').onclick = () => {
   const t = $('f-title').value.trim();
@@ -216,7 +260,7 @@ $('bfile').onchange = async e => {
     const before = db.songs, map = new Map(before.map(s => [s.id, s]));
     for (const s of list) {
       const id = String(s.id || newId());
-      map.set(id, { id, title: s.title, artist: String(s.artist || ''), key: String(s.key || ''), text: s.text, shift: Number.isInteger(s.shift) ? s.shift % 12 : 0 });
+      map.set(id, { id, title: s.title, artist: String(s.artist || ''), key: String(s.key || ''), text: s.text, shift: Number.isInteger(s.shift) ? s.shift % 12 : 0, ...(s.from ? { from: String(s.from), tune: String(s.tune || '') } : {}) });
     }
     db.songs = [...map.values()]; save(); route();
     toast(`Restored ${list.length} songs.`, () => { db.songs = before; save(); route(); });

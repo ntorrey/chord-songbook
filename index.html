@@ -17,7 +17,7 @@
     <h1>Songbook</h1>
     <button id="add" class="solid">Add song</button>
   </header>
-  <div class="find"><input id="search" type="search" placeholder="Search titles and words" aria-label="Search titles and words" autocomplete="off"></div>
+  <div class="find"><input id="search" type="search" placeholder="Search your songs and online" aria-label="Search your songs and online" autocomplete="off"></div>
   <nav id="list" aria-label="Songs"></nav>
   <footer>
     <button id="backup">Save backup</button>
@@ -31,6 +31,7 @@
     <div class="top">
       <button id="back" aria-label="Back to all songs">‹ Songs</button>
       <span class="grow"></span>
+      <button id="keep" class="solid" hidden>Add to songbook</button>
       <button id="edit">Edit</button>
       <button id="print">Print</button>
       <button id="export">Export</button>
@@ -39,6 +40,7 @@
     <h2 id="title"></h2>
     <p id="artist"></p>
     <div id="sheet"></div>
+    <p id="credit" hidden>Public-domain hymn from the <a href="https://openhymnal.org" target="_blank" rel="noopener">Open Hymnal</a>. The chords were worked out by computer from its four-part harmony, so check them before you play.</p>
   </article>
   <div id="empty"><p>Choose a song, or add one.</p></div>
   <div id="bar" role="toolbar" aria-label="Key and display" hidden>
@@ -70,6 +72,7 @@
     </div>
     <div class="how">
       <button type="button" id="web">Find chords on the web</button>
+      <button type="button" id="paste">Paste copied song</button>
       <button type="button" id="open">Open a file</button>
       <span>MusicXML, ChordPro or text</span>
     </div>

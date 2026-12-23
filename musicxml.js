@@ -39,40 +39,8 @@ const MusicXML = (() => {
     return s + (b ? '/' + txt(b, 'bass-step') + acc(txt(b, 'bass-alter')) : '');
   }
 
-  function convert(xml, fileName = '') {
-    const score = kid(parse(xml), 'score-partwise');
-    if (!score) throw new Error('This is not a partwise MusicXML score.');
-    let key = null, harm = [];
-    const voices = new Map();
-    kids(score, 'part').forEach((part, pi) => {
-      let t = 0, div = 1; const hs = [];
-      for (const me of kids(part, 'measure')) {
-        const start = t; let end = t;
-        for (const e of me.c) {
-          const dur = (+txt(e, 'duration') || 0) / div;
-          if (e.n === 'attributes') {
-            div = +txt(e, 'divisions') || div;
-            const k = kid(e, 'key'); if (k && !key) key = { fifths: +txt(k, 'fifths') || 0, mode: txt(k, 'mode') };
-          } else if (e.n === 'backup') t = Math.max(start, t - dur);
-          else if (e.n === 'forward') t += dur;
-          else if (e.n === 'harmony') { const c = chordOf(e); if (c) hs.push({ t: t + (+txt(e, 'offset') || 0) / div, c }); }
-          else if (e.n === 'note' && !kid(e, 'chord') && !kid(e, 'grace')) {
-            const id = [pi, txt(e, 'staff'), txt(e, 'voice')].join('/');
-            const ly = kids(e, 'lyric').map(l => {
-              const syl = kids(l, 'syllabic');
-              return { v: l.a.number || '1', s: kids(l, 'text').map(x => x.t).join('‿').replace(/[\u00f8\uE551]/g, '‿').trim(), syl: syl.at(-1)?.t.trim() || 'single' };
-            }).filter(l => l.s);
-            if (ly.length) { if (!voices.has(id)) voices.set(id, []); voices.get(id).push({ t, dur, ly }); }
-            t += dur;
-          }
-          end = Math.max(end, t);
-        }
-        t = end;
-      }
-      if (hs.length > harm.length) harm = hs;
-    });
-    const notes = [...voices.values()].sort((a, b) => b.length - a.length)[0];
-    if (!notes) throw new Error('No lyrics were found in this score.');
+  // notes: [{ t, dur, ly: [{ v: verse, s: syllable, syl }] }], harm: [{ t, c }] -> one text block per verse
+  function layout(notes, harm) {
     notes.sort((a, b) => a.t - b.t);
     harm.sort((a, b) => a.t - b.t);
     notes.forEach((n, i) => {
@@ -121,6 +89,44 @@ const MusicXML = (() => {
         out.push((label ? `[${label}]\n` : '') + s.replace(/ +\n/g, '\n').trim());
       }
     }
+    return out;
+  }
+
+  function convert(xml, fileName = '') {
+    const score = kid(parse(xml), 'score-partwise');
+    if (!score) throw new Error('This is not a partwise MusicXML score.');
+    let key = null, harm = [];
+    const voices = new Map();
+    kids(score, 'part').forEach((part, pi) => {
+      let t = 0, div = 1; const hs = [];
+      for (const me of kids(part, 'measure')) {
+        const start = t; let end = t;
+        for (const e of me.c) {
+          const dur = (+txt(e, 'duration') || 0) / div;
+          if (e.n === 'attributes') {
+            div = +txt(e, 'divisions') || div;
+            const k = kid(e, 'key'); if (k && !key) key = { fifths: +txt(k, 'fifths') || 0, mode: txt(k, 'mode') };
+          } else if (e.n === 'backup') t = Math.max(start, t - dur);
+          else if (e.n === 'forward') t += dur;
+          else if (e.n === 'harmony') { const c = chordOf(e); if (c) hs.push({ t: t + (+txt(e, 'offset') || 0) / div, c }); }
+          else if (e.n === 'note' && !kid(e, 'chord') && !kid(e, 'grace')) {
+            const id = [pi, txt(e, 'staff'), txt(e, 'voice')].join('/');
+            const ly = kids(e, 'lyric').map(l => {
+              const syl = kids(l, 'syllabic');
+              return { v: l.a.number || '1', s: kids(l, 'text').map(x => x.t).join('‿').replace(/[\u00f8\uE551]/g, '‿').trim(), syl: syl.at(-1)?.t.trim() || 'single' };
+            }).filter(l => l.s);
+            if (ly.length) { if (!voices.has(id)) voices.set(id, []); voices.get(id).push({ t, dur, ly }); }
+            t += dur;
+          }
+          end = Math.max(end, t);
+        }
+        t = end;
+      }
+      if (hs.length > harm.length) harm = hs;
+    });
+    const notes = [...voices.values()].sort((a, b) => b.length - a.length)[0];
+    if (!notes) throw new Error('No lyrics were found in this score.');
+    const out = layout(notes, harm);
     const names = ['Cb', 'Gb', 'Db', 'Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'G#', 'D#', 'A#'];
     let keyTxt = '';
     if (key && names[key.fifths + 7]) {
@@ -151,6 +157,6 @@ const MusicXML = (() => {
     return hit.m === 0 ? new TextDecoder().decode(data)
       : new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
   }
-  return { convert, unzip };
+  return { convert, unzip, layout, parse, kids, kid, txt };
 })();
 if (typeof module !== 'undefined') module.exports = MusicXML;
