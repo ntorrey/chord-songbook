@@ -121,6 +121,20 @@ const Chords = (() => {
     return v(before) === 0 || (v(after) === 0 && v(before) === 1) || (before.length === 1 && s[at - 2] === '-') ? at - before.length : at;
   }
 
+  // References to riffs are left out too: "(riff 1)", "Riff 1:", "riff 2" at the end of a chord row.
+  // The word stays when it is part of the lyrics.
+  function dropRiffs(L) {
+    return L.flatMap(l => {
+      if (!/riff/i.test(l)) return [l];
+      if (/^[^\p{L}\d]*(?:(?:play|repeat|main|intro|outro|with|w\/)\s*)*riffs?\s*#?\d*[^\p{L}\d]*(?:x\s*\d+|\d+\s*x)?[^\p{L}\d]*$/iu.test(l)) return [];
+      // blanks of the same length keep the chords over their words
+      let s = l.replace(/\s*\[\*[^\]]*\briffs?\b[^\]]*\]/gi, '').replace(/\([^()]*\briffs?\b[^()]*\)/gi, m => ' '.repeat(m.length));
+      const bare = s.replace(/\briffs?\s*#?\d*(?=\s|$)/gi, m => ' '.repeat(m.length));
+      if (isChordLine(bare)) s = bare;
+      return s.trim() ? [s.trimEnd()] : [];
+    });
+  }
+
   // Guitar tab is left out of songs, with the chord row above it and a heading that would be left empty.
   function dropTab(L) {
     const out = [], headFor = l => isTabHead(l) && !sectionOf(l);
@@ -144,7 +158,7 @@ const Chords = (() => {
   // "Chords above the words" -> "[G]chords in[C]side the words". Leaves ChordPro alone.
   // Notes become [*riff 1], as ChordPro has them.
   function toChordPro(text) {
-    const L = dropTab(text.replace(/\r\n?/g, '\n').replace(/[\u00a0\u2007\u202f]/g, ' ').replace(/[\u200b\ufeff]/g, '').split('\n').map(untab).map(l => l.trimEnd()).filter(l => !/^\s*```\w*$/.test(l)));
+    const L = dropTab(dropRiffs(text.replace(/\r\n?/g, '\n').replace(/[\u00a0\u2007\u202f]/g, ' ').replace(/[\u200b\ufeff]/g, '').split('\n').map(untab).map(l => l.trimEnd()).filter(l => !/^\s*```\w*$/.test(l))));
     const out = [];
     for (let i = 0; i < L.length; i++) {
       if (!isChordLine(L[i]) || L[i].includes('[')) { out.push(L[i]); continue; }
@@ -162,7 +176,7 @@ const Chords = (() => {
       });
       out.push((r + s.slice(p)).replace(/ {2,}/g, ' ')); i++;
     }
-    return out.join('\n').replace(/^\n+|\s+$/g, '');
+    return out.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\s+$/g, '');
   }
 
   const DIR = /^\s*\{\s*([a-z_]+)\s*(?::\s*(.*?))?\s*\}\s*$/i;
