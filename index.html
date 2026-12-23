@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chord songbook</title>
+<meta name="description" content="Lyrics with chords, in any key.">
+<meta name="theme-color" content="#a3182b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside id="library">
+  <header>
+    <h1>Songbook</h1>
+    <button id="add" class="solid">Add song</button>
+  </header>
+  <div class="find"><input id="search" type="search" placeholder="Search titles and words" aria-label="Search titles and words" autocomplete="off"></div>
+  <nav id="list" aria-label="Songs"></nav>
+  <footer>
+    <button id="backup">Save backup</button>
+    <button id="restore">Restore</button>
+    <button id="install" hidden>Install app</button>
+  </footer>
+</aside>
+
+<main>
+  <article id="song" hidden>
+    <div class="top">
+      <button id="back" aria-label="Back to all songs">‹ Songs</button>
+      <span class="grow"></span>
+      <button id="edit">Edit</button>
+      <button id="print">Print</button>
+      <button id="export">Export</button>
+      <button id="del">Delete</button>
+    </div>
+    <h2 id="title"></h2>
+    <p id="artist"></p>
+    <div id="sheet"></div>
+  </article>
+  <div id="empty"><p>Choose a song, or add one.</p></div>
+  <div id="bar" role="toolbar" aria-label="Key and display" hidden>
+    <div class="group">
+      <button id="down" aria-label="Down a semitone">−</button>
+      <label class="key"><span class="cap">Key</span><select id="key" aria-label="Key"></select></label>
+      <button id="up" aria-label="Up a semitone">+</button>
+    </div>
+    <div class="group seg" id="style" role="radiogroup" aria-label="Chord names">
+      <button role="radio" data-s="auto">Auto</button>
+      <button role="radio" data-s="sharp" aria-label="Sharps">♯ sharp</button>
+      <button role="radio" data-s="flat" aria-label="Flats">♭ flat</button>
+    </div>
+    <div class="group">
+      <button id="smaller" aria-label="Smaller text" class="sm">A</button>
+      <button id="bigger" aria-label="Larger text" class="lg">A</button>
+    </div>
+    <button id="reset"></button>
+  </div>
+</main>
+
+<dialog id="editor">
+  <form method="dialog" id="form">
+    <h2 id="edhead">Add song</h2>
+    <div class="fields">
+      <label>Title<input id="f-title" autocomplete="off"></label>
+      <label>Author or artist<input id="f-artist" autocomplete="off"></label>
+      <label>Original key<input id="f-key" placeholder="Found from chords" autocomplete="off"></label>
+    </div>
+    <div class="how">
+      <button type="button" id="web">Find chords on the web</button>
+      <button type="button" id="open">Open a file</button>
+      <span>MusicXML, ChordPro or text</span>
+    </div>
+    <label class="tall">Chords and lyrics
+      <textarea id="f-text" spellcheck="false" placeholder="Paste a song with the chords above the words:
+
+G        C       G
+Amazing grace how sweet
+
+or type the chords in brackets:
+
+A[G]mazing [C]grace how [G]sweet"></textarea></label>
+    <p id="err" role="alert"></p>
+    <div class="acts"><button type="button" id="cancel">Cancel</button><button type="submit" class="solid">Save song</button></div>
+  </form>
+</dialog>
+<input type="file" id="file" multiple hidden accept=".musicxml,.xml,.mxl,.cho,.crd,.chopro,.chordpro,.pro,.txt,application/octet-stream,text/plain,text/xml">
+<input type="file" id="bfile" hidden accept=".json,application/json">
+<div id="toast" role="status" hidden><span></span><button hidden>Undo</button></div>
+<script src="chords.js"></script>
+<script src="musicxml.js"></script>
+<script src="songs.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
