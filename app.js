@@ -6,7 +6,13 @@ const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) 
 let db;
 try { db = JSON.parse(localStorage.getItem(STORE)); } catch {}
 if (!Array.isArray(db?.songs)) db = { songs: STARTER_SONGS.map(s => ({ ...s, shift: 0 })), style: 'auto', size: 20 };
-const save = () => { try { localStorage.setItem(STORE, JSON.stringify(db)); } catch { toast('Not saved: this browser has no storage left.'); } };
+const write = () => { try { localStorage.setItem(STORE, JSON.stringify(db)); } catch { toast('Not saved: this browser has no storage left.'); } };
+let snap = Sync.snapshot(db);
+const save = () => {
+  const n = Object.keys(db.gone || {}).length, was = snap; snap = Sync.stamp(db, snap); write();
+  const changed = n !== Object.keys(db.gone).length || was.size !== snap.size || [...snap].some(([id, s]) => { const o = was.get(id); return !o || o.m !== s.m || o.k !== s.k; });
+  if (changed) syncSoon();
+};
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 let cur = null, editing = null;
 
@@ -209,9 +215,10 @@ $('form').onsubmit = e => {
     : key && !C.parseKey(key) ? ['Write the key like D, Eb or F#m, or leave it empty.', 'f-key'] : null;
   if (err) { $('err').textContent = err[0]; $(err[1]).focus(); return; }
   const data = { title, artist: $('f-artist').value.trim() || m.artist || '', key, text };
-  const s = editing || { id: newId(), shift: 0 };
+  // syncing may have replaced or removed the song while it was being edited
+  const s = (editing && db.songs.find(x => x.id === editing.id)) || editing || { id: newId(), shift: 0 };
   if (editing && s.key !== key) s.shift = 0;
-  Object.assign(s, data); if (!editing) db.songs.push(s);
+  Object.assign(s, data); if (!db.songs.includes(s)) db.songs.push(s);
   save(); $('search').value = ''; $('editor').close(); go(s.id);
 };
 
@@ -273,13 +280,89 @@ $('bfile').onchange = async e => {
   } catch { toast('That file is not a songbook backup.'); }
 };
 
+// ---------- account and syncing ----------
+const ACCOUNT = 'chord-songbook-account';
+const loadAccount = () => { try { const a = JSON.parse(localStorage.getItem(ACCOUNT)); return a && a.email ? a : null; } catch { return null; } };
+let account = loadAccount(), mode = 'signin', busy = false, again = false, soon, note = '';
+const storeAccount = a => { account = a; if (a) localStorage.setItem(ACCOUNT, JSON.stringify(a)); else localStorage.removeItem(ACCOUNT); };
+function drawAccount(msg = '') {
+  const inn = !!account?.token;
+  $('account').textContent = inn ? (note ? 'Not synced' : busy ? 'Syncing…' : 'Synced') : 'Sign in to sync';
+ 
+  $('ac-who').textContent = account?.email || ''; $('ac-state').textContent = note || (busy ? 'Syncing…' : 'Your songs are up to date on this device.');
+  const T = { signin: ['Sign in', 'Sign in'], signup: ['Create an account', 'Create account'], forgot: ['Forgot your password?', 'Send me a code'], reset: ['Choose a new password', 'Save and sign in'], password: ['Change password', 'Change password'], remove: ['Delete account', 'Delete my account'] }[mode];
+  $('ac-title').textContent = inn && !['password', 'remove'].includes(mode) ? 'Your account' : T[0]; $('ac-go').textContent = T[1];
+  const form = !inn || mode === 'password' || mode === 'remove'; $('ac-form').hidden = !form; $('ac-in').hidden = !inn || form;
+  const show = { email: !inn, code: mode === 'reset', current: mode === 'password' || mode === 'remove', pass: ['signin', 'signup', 'reset', 'password'].includes(mode) };
+  for (const k in show) { $('ac-l-' + k).hidden = !show[k]; $('ac-' + k).disabled = !show[k]; }
+  $('ac-pass').autocomplete = mode === 'signin' ? 'current-password' : 'new-password';
+  $('ac-l-pass').firstChild.textContent = mode === 'signin' ? 'Password' : mode === 'signup' ? 'Password (at least 10 characters)' : 'New password (at least 10 characters)';
+  $('ac-help').textContent = { signin: 'Use the same account on each device and your songs will be on all of them.', signup: 'Songs already on this device will be added to your account.', forgot: 'A code will be emailed to you if there is an account with this address.', reset: 'Enter the code from the email. It works for 15 minutes.', password: 'Your other devices will need to sign in again.', remove: 'This deletes your account and the synced copy of your songs. The songs on this device stay.' }[mode];
+  for (const b of $('ac-links').children) b.hidden = !b.dataset.on.split(' ').includes(mode) || (b.className === 'out' && inn) || (b.className === 'inn' && !inn);
+  $('ac-err').textContent = msg;
+}
+const setMode = (m, msg) => { mode = m; drawAccount(msg); $('ac-pass').value = $('ac-current').value = $('ac-code').value = ''; };
+$('account').onclick = () => { setMode(account ? 'signin' : 'signup'); if (account?.email) $('ac-email').value = account.email; $('acct').showModal(); if (account?.token) sync(); };
+$('ac-links').onclick = e => { const m = e.target.dataset.go; if (m === 'close') $('acct').close(); else if (m) setMode(m); };
+$('ac-form').onsubmit = async e => {
+  e.preventDefault(); if ($('ac-go').disabled) return;
+  const v = k => $('ac-' + k).value, api = Sync.client(account?.token), was = account?.email, m = mode; $('ac-go').disabled = true; $('ac-err').textContent = 'One moment…';
+  try {
+    if (m === 'forgot') { await api.post('/forgot', { email: v('email') }); setMode('reset'); return; }
+    if (m === 'remove') { await api.post('/delete', { password: v('current') }); storeAccount(null); setMode('signin'); $('acct').close(); toast('Your account was deleted. The songs on this device are still here.'); return; }
+    const r = await api.post('/' + m, { email: v('email'), password: v('pass'), code: v('code'), current: v('current') });
+    // another person's songs on this device: do not mix them into this account without asking
+    const other = m !== 'password' && was && was !== r.email && db.songs.length && !confirm(`The songs on this device were synced with ${was}. Add them to ${r.email} too?\n\nChoose Cancel to remove them from this device and show only the songs of ${r.email}.`);
+    if (other) { db.songs = []; db.gone = {}; snap = Sync.snapshot(db); write(); route(); }
+    storeAccount({ email: r.email, token: r.token }); note = ''; setMode('signin');
+    await sync(); if (!note) { $('acct').close(); toast(m === 'password' ? 'Password changed.' : 'Signed in. Your songs are synced.'); }
+  } catch (x) { drawAccount(x.message); } finally { $('ac-go').disabled = false; }
+};
+$('ac-sync').onclick = () => sync();
+$('ac-signout').onclick = async () => {
+  await sync(); if (note && !confirm('Some changes may not be synced yet. Sign out anyway? They stay on this device.')) return;
+  try { await Sync.client(account.token).post('/signout'); } catch {}
+  storeAccount({ email: account.email }); note = ''; setMode('signin'); $('acct').close(); toast('Signed out. Your songs are still on this device.');
+};
+async function sync() {
+  if (!account?.token) return;
+  if (busy) { again = true; return busy; }
+  const token = account.token;
+  busy = (async () => {
+    try {
+      await Sync.run(Sync.client(token), () => db, next => {
+        if (account?.token !== token) throw new Error('Signed out.');
+        const here = new Map(db.songs.map(s => [s.id, s])), openId = cur && !cur.online ? cur.id : null;
+        const look = openId && JSON.stringify(here.get(openId));
+        // keep the same objects, so an open song or editor is not cut off
+        db.songs = next.songs.map(s => { const o = here.get(s.id); if (!o) return s; for (const k of Object.keys(o)) if (!(k in s)) delete o[k]; return Object.assign(o, s); });
+        db.gone = next.gone; snap = Sync.snapshot(db); write();
+        if (openId && next.alias[openId]) return go(next.alias[openId]);
+        if (openId && JSON.stringify(db.songs.find(s => s.id === openId)) === look) drawList(); else route();
+      }, STARTER_SONGS);
+      note = '';
+    } catch (e) {
+      note = e.message;
+      if (e.kind === 'signin' && account?.token === token) { storeAccount({ email: account.email }); note = ''; }
+    }
+  })();
+  drawAccount($('ac-err').textContent); await busy; busy = false; drawAccount(mode === 'signin' && !account?.token ? 'Please sign in again.' : '');
+  if (again) { again = false; return sync(); }
+}
+function syncSoon() { if (!account?.token) return; clearTimeout(soon); soon = setTimeout(sync, 1500); }
+addEventListener('online', () => sync());
+document.addEventListener('visibilitychange', () => { if (account?.token) { if (document.hidden) { clearTimeout(soon); } sync(); } });
+setInterval(() => { if (!document.hidden) sync(); }, 120000);
+
 // ---------- start ----------
 addEventListener('hashchange', route);
-addEventListener('storage', e => { if (e.key === STORE && e.newValue) try { db = JSON.parse(e.newValue); route(); } catch {} });
+addEventListener('storage', e => { if (e.key === STORE && e.newValue) try { db = JSON.parse(e.newValue); snap = Sync.snapshot(db); route(); } catch {}
+  if (e.key === ACCOUNT) { account = loadAccount(); drawAccount(); } });
 let prompt_;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt_ = e; $('install').hidden = false; });
 $('install').onclick = () => { prompt_?.prompt(); $('install').hidden = true; };
 if (!location.hash && innerWidth > 760 && db.songs.length) history.replaceState(null, '', '#' + encodeURIComponent([...db.songs].sort((a, b) => a.title.localeCompare(b.title))[0].id));
 route();
+drawAccount(); sync();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

@@ -108,3 +108,17 @@ dialog::backdrop{background:#0008}
  #library,.top,#bar,#toast{display:none!important}
  #song{padding:0}
 }
+
+/* account */
+#acct{width:min(440px,100vw);height:auto;max-height:100dvh;overflow-y:auto}
+.box{padding:24px}
+.box h2{font:700 26px/1.1 var(--read)}
+#ac-form,#ac-in{margin-top:12px}
+#ac-form label{display:block;margin-top:14px;font-size:14px;color:var(--soft)}
+#ac-form input{display:block;margin-top:4px;font-size:16px;color:var(--ink)}
+.box p{margin:6px 0;color:var(--soft)}#ac-who{color:var(--ink);overflow-wrap:anywhere}
+#ac-err{color:var(--red);font-weight:600}#ac-err:empty{display:none}
+#ac-go{width:100%;margin-top:16px}
+#ac-links{display:flex;flex-wrap:wrap;margin:14px -14px -10px;border-top:1px solid var(--line);padding-top:8px}
+#ac-links button{font-size:15px;color:var(--soft)}
+#library footer #account{color:var(--red);font-weight:600}

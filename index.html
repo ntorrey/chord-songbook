@@ -20,6 +20,7 @@
   <div class="find"><input id="search" type="search" placeholder="Search your songs and online" aria-label="Search your songs and online" autocomplete="off"></div>
   <nav id="list" aria-label="Songs"></nav>
   <footer>
+    <button id="account"></button>
     <button id="backup">Save backup</button>
     <button id="restore">Restore</button>
     <button id="install" hidden>Install app</button>
@@ -89,9 +90,39 @@ A[G]mazing [C]grace how [G]sweet"></textarea></label>
     <div class="acts"><button type="button" id="cancel">Cancel</button><button type="submit" class="solid">Save song</button></div>
   </form>
 </dialog>
+<dialog id="acct" aria-labelledby="ac-title">
+  <div class="box">
+    <h2 id="ac-title"></h2>
+    <form id="ac-form">
+      <p id="ac-help"></p>
+      <label id="ac-l-email">Email<input id="ac-email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <label id="ac-l-code">Code from the email<input id="ac-code" inputmode="numeric" autocomplete="one-time-code" required></label>
+      <label id="ac-l-current">Current password<input id="ac-current" type="password" autocomplete="current-password" required></label>
+      <label id="ac-l-pass">Password<input id="ac-pass" type="password" required></label>
+      <p id="ac-err" role="alert"></p>
+      <button type="submit" id="ac-go" class="solid"></button>
+    </form>
+    <div id="ac-in">
+      <p>Signed in as <b id="ac-who"></b></p>
+      <p id="ac-state" role="status"></p>
+      <button id="ac-sync" class="solid">Sync now</button>
+      <button id="ac-signout">Sign out</button>
+    </div>
+    <div id="ac-links">
+      <button data-go="signup" data-on="signin" class="out">Create an account</button>
+      <button data-go="forgot" data-on="signin" class="out">Forgot password</button>
+      <button data-go="signin" data-on="signup forgot reset" class="out">I have an account</button>
+      <button data-go="password" data-on="signin" class="inn">Change password</button>
+      <button data-go="remove" data-on="signin" class="inn">Delete account</button>
+      <button data-go="signin" data-on="password remove">Go back</button>
+      <button data-go="close" data-on="signin signup forgot reset password remove">Close</button>
+    </div>
+  </div>
+</dialog>
 <input type="file" id="file" multiple hidden accept=".musicxml,.xml,.mxl,.cho,.crd,.chopro,.chordpro,.pro,.txt,application/octet-stream,text/plain,text/xml">
 <input type="file" id="bfile" hidden accept=".json,application/json">
 <div id="toast" role="status" hidden><span></span><button hidden>Undo</button></div>
+<script src="sync.js"></script>
 <script src="chords.js"></script>
 <script src="musicxml.js"></script>
 <script src="songs.js"></script>
