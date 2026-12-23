@@ -121,21 +121,32 @@ const Chords = (() => {
     return v(before) === 0 || (v(after) === 0 && v(before) === 1) || (before.length === 1 && s[at - 2] === '-') ? at - before.length : at;
   }
 
+  // Guitar tab is left out of songs, with the chord row above it and a heading that would be left empty.
+  function dropTab(L) {
+    const out = [], headFor = l => isTabHead(l) && !sectionOf(l);
+    for (let i = 0; i < L.length; i++) {
+      let j = i;
+      if (/^\s*\{\s*(sot|start_of_tab)\b/i.test(L[i])) {
+        while (j < L.length && !/^\s*\{\s*(eot|end_of_tab)\b/i.test(L[j])) j++;
+        j = j < L.length ? j + 1 : i + 1; // never closed: drop only the marker
+      } else while (j < L.length && (isTab(L[j]) || (L[j + 1] && isTab(L[j + 1]) && headFor(L[j])))) j++;
+      if (j === i) { out.push(L[i]); continue; }
+      const next = L.slice(j).find(l => l.trim());
+      let h = out.length - 1; while (h >= 0 && !out[h].trim()) h--;
+      const name = h >= 0 && sectionOf(out[h]);
+      if (name && (/^(riff|lick|fill|tab|solo)\b/i.test(name) || !next || sectionOf(next))) out.length = h;
+      if (!out.length || !out.at(-1).trim()) while (j < L.length && !L[j].trim()) j++;
+      i = j - 1;
+    }
+    return out;
+  }
+
   // "Chords above the words" -> "[G]chords in[C]side the words". Leaves ChordPro alone.
-  // Notes become [*riff 1] and tab goes between {sot} and {eot}, as ChordPro has them.
+  // Notes become [*riff 1], as ChordPro has them.
   function toChordPro(text) {
-    const L = text.replace(/\r\n?/g, '\n').replace(/[\u00a0\u2007\u202f]/g, ' ').replace(/[\u200b\ufeff]/g, '').split('\n').map(untab).map(l => l.trimEnd()).filter(l => !/^\s*```\w*$/.test(l));
+    const L = dropTab(text.replace(/\r\n?/g, '\n').replace(/[\u00a0\u2007\u202f]/g, ' ').replace(/[\u200b\ufeff]/g, '').split('\n').map(untab).map(l => l.trimEnd()).filter(l => !/^\s*```\w*$/.test(l)));
     const out = [];
     for (let i = 0; i < L.length; i++) {
-      if (/^\s*\{\s*(sot|start_of_tab)\b/i.test(L[i])) {
-        while (i < L.length && !/^\s*\{\s*(eot|end_of_tab)\b/i.test(L[i])) out.push(L[i++]);
-        out.push('{eot}'); continue;
-      }
-      if (isTab(L[i]) || (L[i + 1] && isTab(L[i + 1]) && isTabHead(L[i]))) {
-        out.push('{sot}');
-        do out.push(L[i++]); while (i < L.length && (isTab(L[i]) || (L[i + 1] && isTab(L[i + 1]) && isTabHead(L[i]))));
-        out.push('{eot}'); i--; continue;
-      }
       if (!isChordLine(L[i]) || L[i].includes('[')) { out.push(L[i]); continue; }
       const toks = tokens(L[i]), nxt = L[i + 1];
       const words = nxt && nxt.trim() && !isChordLine(nxt) && !isTab(nxt) && !sectionOf(nxt) && !/^\s*[{[]/.test(nxt) && !/\[[A-G*][^\]]*\]/.test(nxt);
@@ -156,15 +167,12 @@ const Chords = (() => {
 
   const DIR = /^\s*\{\s*([a-z_]+)\s*(?::\s*(.*?))?\s*\}\s*$/i;
   function parseSong(text) {
-    const lines = [], meta = {}; let tab = null;
+    const lines = [], meta = {};
     for (const raw of toChordPro(text).split('\n')) {
       const d = DIR.exec(raw);
-      if (tab && !(d && /^(eot|end_of_tab)$/i.test(d[1]))) { tab.rows.push(raw); continue; }
       if (d) {
         const k = d[1].toLowerCase(), v = d[2] || '';
-        if (/^(sot|start_of_tab)$/.test(k)) { if (v) lines.push({ type: 'section', text: v }); lines.push(tab = { type: 'tab', rows: [] }); }
-        else if (/^(eot|end_of_tab)$/.test(k)) tab = null;
-        else if (k === 'title' || k === 't') meta.title = v;
+        if (k === 'title' || k === 't') meta.title = v;
         else if (['artist', 'subtitle', 'st', 'composer'].includes(k)) meta.artist ||= v;
         else if (k === 'key') meta.key = v;
         else if (['comment', 'c', 'ci', 'comment_italic'].includes(k)) lines.push({ type: 'section', text: v });

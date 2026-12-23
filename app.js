@@ -112,10 +112,6 @@ function drawSong() {
     if (l.type === 'blank') { sec = null; continue; }
     if (l.type === 'section') { sec = el('section'); sec.append(el('h3', '', l.text)); out.push(sec); continue; }
     if (!sec) { sec = el('section'); out.push(sec); }
-    if (l.type === 'tab') {
-      if (cur.shift) sec.append(el('p', 'tn', `Tab is for the original key, ${C.pretty(C.keyName(p.key))}.`));
-      sec.append(el('pre', 'tab', l.rows.join('\n'))); continue;
-    }
     sec.append(lineEl(l.segs, t));
   }
   $('sheet').replaceChildren(...out);
@@ -181,7 +177,7 @@ $('del').onclick = () => {
 function openEditor(song, fill = {}) {
   editing = song; const s = song || fill;
   $('edhead').textContent = song ? 'Edit song' : 'Add song';
-  for (const k of ['title', 'artist', 'key', 'text']) $('f-' + k).value = s[k] || '';
+  for (const k of ['title', 'artist', 'key', 'text']) $('f-' + k).value = k === 'text' ? C.toChordPro(s[k] || '') : s[k] || '';
   $('err').textContent = ''; $('editor').showModal(); (s.title ? $('f-text') : $('f-title')).focus();
 }
 $('add').onclick = () => openEditor(null, { title: $('list').querySelector('a') ? '' : $('search').value.trim() });
