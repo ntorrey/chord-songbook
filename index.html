@@ -11,22 +11,18 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <aside id="library">
   <header>
     <h1>Songbook</h1>
+    <span class="grow"></span>
+    <button id="gear" aria-label="Settings" title="Settings"><svg viewBox="0 0 20 20" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="2.4"/><circle cx="10" cy="10" r="5.6"/><path d="M10 1.4v3M10 15.6v3M1.4 10h3M15.6 10h3M3.9 3.9L6 6M14 14l2.1 2.1M3.9 16.1L6 14M14 6l2.1-2.1"/></svg></button>
     <button id="add" class="solid">Add song</button>
   </header>
-  <div class="find"><input id="search" type="search" placeholder="Search your songs and online" aria-label="Search your songs and online" autocomplete="off"></div>
+  <div class="find"><input id="search" type="search" placeholder="Search" aria-label="Search" autocomplete="off"></div>
   <nav id="list" aria-label="Songs"></nav>
-  <footer>
-    <button id="account"></button>
-    <button id="backup">Save backup</button>
-    <button id="restore">Restore</button>
-    <button id="install" hidden>Install app</button>
-  </footer>
 </aside>
 
 <main>
@@ -47,6 +43,10 @@
     </div>
     <h2 id="title"></h2>
     <p id="artist"></p>
+    <div id="moved" hidden>
+      <button id="rekey" class="line"></button>
+      <button id="reset"></button>
+    </div>
     <div id="sheet"></div>
     <p id="credit" hidden>Public-domain hymn from the <a href="https://openhymnal.org" target="_blank" rel="noopener">Open Hymnal</a>. The chords were worked out by computer from its four-part harmony, so check them before you play.</p>
   </article>
@@ -61,19 +61,18 @@
   <div id="bar" role="toolbar" aria-label="Key and display" hidden>
     <div class="group">
       <button id="down" aria-label="Down a semitone">−</button>
-      <label class="key"><span class="cap">Key</span><select id="key" aria-label="Key"></select></label>
+      <label class="key"><select id="key" aria-label="Key"></select></label>
       <button id="up" aria-label="Up a semitone">+</button>
     </div>
     <div class="group seg" id="style" role="radiogroup" aria-label="Chord names">
       <button role="radio" data-s="auto">Auto</button>
-      <button role="radio" data-s="sharp" aria-label="Sharps">♯ sharp</button>
-      <button role="radio" data-s="flat" aria-label="Flats">♭ flat</button>
+      <button role="radio" data-s="sharp" aria-label="Sharps"><span></span><span class="word"> sharp</span></button>
+      <button role="radio" data-s="flat" aria-label="Flats">♭<span class="word"> flat</span></button>
     </div>
     <div class="group">
       <button id="smaller" aria-label="Smaller text" class="sm">A</button>
       <button id="bigger" aria-label="Larger text" class="lg">A</button>
     </div>
-    <button id="reset"></button>
   </div>
 </main>
 
@@ -103,6 +102,28 @@ A[G]mazing [C]grace how [G]sweet"></textarea></label>
     <p id="err" role="alert"></p>
     <div class="acts"><button type="button" id="cancel">Cancel</button><button type="submit" class="solid">Save song</button></div>
   </form>
+</dialog>
+<dialog id="settings" aria-labelledby="st-title">
+  <div class="box">
+    <button id="st-back" aria-label="Back to all songs">‹ Songs</button>
+    <h2 id="st-title">Settings</h2>
+    <section>
+      <h3>Syncing</h3>
+      <p id="st-state"></p>
+      <button id="account" class="solid"></button>
+    </section>
+    <section>
+      <h3>Backup</h3>
+      <p>Save your songs to a file, or bring them back from one.</p>
+      <button id="backup" class="line">Save backup</button>
+      <button id="restore" class="line">Restore</button>
+    </section>
+    <section id="st-app" hidden>
+      <h3>App</h3>
+      <p>Put the songbook on this device as an app.</p>
+      <button id="install" class="line">Install app</button>
+    </section>
+  </div>
 </dialog>
 <dialog id="acct" aria-labelledby="ac-title">
   <div class="box">
@@ -136,10 +157,10 @@ A[G]mazing [C]grace how [G]sweet"></textarea></label>
 <input type="file" id="file" multiple hidden accept=".musicxml,.xml,.mxl,.cho,.crd,.chopro,.chordpro,.pro,.txt,application/octet-stream,text/plain,text/xml">
 <input type="file" id="bfile" hidden accept=".json,application/json">
 <div id="toast" role="status" hidden><span></span><button hidden>Undo</button></div>
-<script src="sync.js?v=9"></script>
-<script src="chords.js?v=9"></script>
-<script src="musicxml.js?v=9"></script>
-<script src="songs.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="sync.js?v=10"></script>
+<script src="chords.js?v=10"></script>
+<script src="musicxml.js?v=10"></script>
+<script src="songs.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

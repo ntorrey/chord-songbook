@@ -213,7 +213,12 @@ const Chords = (() => {
     return { lines, meta, chords };
   }
 
+  // the same song text with its chords (and any key line) rewritten by a transposer
+  const rewrite = (text, t) => toChordPro(text)
+    .replace(/\[([^\]\n]+)\]/g, (m, c) => parseChord(c.trim()) ? `[${t.chord(c.trim())}]` : m)
+    .replace(/^(\s*\{\s*key\s*:\s*)[^}\n]*\}/gim, (m, a) => a + keyName(t.key) + '}');
+
   const pretty = s => s.replace(/#/g, '♯').replace(/(^|[A-G/(\d+a-z])b(?=\d|$|[^a-z])/g, '$1♭').replace(/([A-G])b/g, '$1♭');
-  return { parseChord, parseKey, keyName, detectKey, makeTransposer, toChordPro, parseSong, pretty, sig, nameF, pcF, mod };
+  return { parseChord, parseKey, keyName, detectKey, makeTransposer, toChordPro, parseSong, rewrite, pretty, sig, nameF, pcF, mod };
 })();
 if (typeof module !== 'undefined') module.exports = Chords;

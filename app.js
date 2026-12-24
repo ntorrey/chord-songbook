@@ -36,7 +36,7 @@ const transposer = s => { const k = parsed(s).key; return k && C.makeTransposer(
 
 // ---------- library ----------
 // The free hymn library is fetched once, when first needed, and is then kept for offline use.
-let hymns = null, hymnState = '', browse = false;
+let hymns = null, hymnState = '';
 async function loadHymns() {
   if (hymns || hymnState === 'loading') return;
   hymnState = 'loading';
@@ -50,7 +50,7 @@ const needHymns = () => { if (!hymns && hymnState !== 'loading') loadHymns().the
 const norm = s => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}' ]/gu, ' ').replace(/ +/g, ' ').toLowerCase().trim();
 function drawList() {
   const q = $('search').value.trim(), n = norm(q), box = $('list');
-  if (n.length > 1 || browse) needHymns();
+  if (n.length > 1) needHymns();
   const hits = db.songs.filter(s => !n || norm([s.title, s.artist, ...parsed(s).plain].join(' ')).includes(n))
     .sort((a, b) => (n ? norm(b.title).includes(n) - norm(a.title).includes(n) : 0) || a.title.localeCompare(b.title));
   const row = s => {
@@ -63,10 +63,7 @@ function drawList() {
   };
   box.replaceChildren(...hits.map(row));
   if (!hits.length) box.append(el('p', '', q ? 'Not in your songbook yet.' : 'Your songbook is empty.'));
-  if (!q && !browse) {
-    const b = el('button', 'wide', 'Browse free hymns online'); b.onclick = () => { browse = true; drawList(); }; box.append(b);
-    return;
-  }
+  if (!q) return;
   // same hymn already in the songbook: leave it out here
   const have = new Set(db.songs.map(s => s.from).filter(Boolean));
   const words = n.split(' ').filter(Boolean);
@@ -137,7 +134,8 @@ function drawSong() {
   if (t) $('key').value = C.mod(cur.shift || 0, 12);
   for (const b of $('style').children) { const on = b.dataset.s === db.style; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; }
   const sh = cur.shift || 0;
-  $('reset').hidden = !sh;
+  $('moved').hidden = !sh; $('rekey').hidden = !!cur.online || !t;
+  if (sh && t) music($('rekey'), `Save in ${C.pretty(C.keyName(t.key))}`);
   if (sh) music($('reset'), `${sh > 0 ? '+' : '−'}${Math.abs(sh)} · back to ${C.pretty(C.keyName(p.key))}`);
 }
 const refresh = () => { save(); drawSong(); drawList(); };
@@ -154,6 +152,12 @@ const shift = n => { if (!cur || !parsed(cur).key) return; let s = (cur.shift ||
 $('up').onclick = () => shift(1);
 $('down').onclick = () => shift(-1);
 $('key').onchange = e => { const n = +e.target.value; cur.shift = n > 6 ? n - 12 : n; refresh(); };
+// makes the key shown the song's own key, so the editor shows these chords too
+$('rekey').onclick = () => {
+  const { id, text, key, shift } = cur, t = transposer(cur);
+  Object.assign(cur, { text: C.rewrite(text, t), key: C.keyName(t.key), shift: 0 }); refresh();
+  toast(`Saved in ${C.pretty(cur.key)}.`, () => { const s = db.songs.find(x => x.id === id); if (s) { Object.assign(s, { text, key, shift }); refresh(); } });
+};
 $('reset').onclick = () => { cur.shift = 0; refresh(); };
 $('style').onclick = e => { const s = e.target.closest('[data-s]')?.dataset.s; if (s) { db.style = s; refresh(); } };
 $('style').onkeydown = e => {
@@ -169,7 +173,7 @@ $('keep').onclick = () => {
   db.songs.push(s); cur.shift = 0; save(); go(s.id); toast(`Added “${title}” to your songbook.`);
 };
 $('back').onclick = () => { location.hash = ''; };
-$('search').oninput = () => { browse = false; drawList(); };
+$('search').oninput = drawList;
 $('print').onclick = () => print();
 
 // ---------- song menu ----------
@@ -366,8 +370,8 @@ let account = loadAccount(), mode = 'signin', busy = false, again = false, soon,
 const storeAccount = a => { account = a; if (a) localStorage.setItem(ACCOUNT, JSON.stringify(a)); else localStorage.removeItem(ACCOUNT); };
 function drawAccount(msg = '') {
   const inn = !!account?.token;
-  $('account').textContent = inn ? (note ? 'Not synced' : busy ? 'Syncing…' : 'Synced') : 'Sign in to sync';
- 
+  $('account').textContent = inn ? 'Your account' : 'Sign in to sync';
+  $('st-state').textContent = inn ? note || (busy ? 'Syncing…' : `Synced with ${account.email}.`) : account ? 'You are signed out, so changes stay on this device.' : 'Sign in to have the same songs on all your devices.';
   $('ac-who').textContent = account?.email || ''; $('ac-state').textContent = note || (busy ? 'Syncing…' : 'Your songs are up to date on this device.');
   const T = { signin: ['Sign in', 'Sign in'], signup: ['Create an account', 'Create account'], forgot: ['Forgot your password?', 'Send me a code'], reset: ['Choose a new password', 'Save and sign in'], password: ['Change password', 'Change password'], remove: ['Delete account', 'Delete my account'] }[mode];
   $('ac-title').textContent = inn && !['password', 'remove'].includes(mode) ? 'Your account' : T[0]; $('ac-go').textContent = T[1];
@@ -381,6 +385,10 @@ function drawAccount(msg = '') {
   $('ac-err').textContent = msg;
 }
 const setMode = (m, msg) => { mode = m; drawAccount(msg); $('ac-pass').value = $('ac-current').value = $('ac-code').value = ''; };
+$('gear').onclick = () => $('settings').showModal();
+$('st-back').onclick = () => $('settings').close();
+// each choice leaves the settings page, so its message can be seen
+for (const id of ['account', 'backup', 'restore', 'install']) $(id).addEventListener('click', () => $('settings').close());
 $('account').onclick = () => { setMode(account ? 'signin' : 'signup'); if (account?.email) $('ac-email').value = account.email; $('acct').showModal(); if (account?.token) sync(); };
 $('ac-links').onclick = e => { const m = e.target.dataset.go; if (m === 'close') $('acct').close(); else if (m) setMode(m); };
 $('ac-form').onsubmit = async e => {
@@ -438,11 +446,11 @@ addEventListener('hashchange', route);
 addEventListener('storage', e => { if (e.key === STORE && e.newValue) try { db = JSON.parse(e.newValue); snap = Sync.snapshot(db); route(); } catch {}
   if (e.key === ACCOUNT) { account = loadAccount(); drawAccount(); } });
 let prompt_;
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt_ = e; $('install').hidden = false; });
-$('install').onclick = () => { prompt_?.prompt(); $('install').hidden = true; };
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt_ = e; $('st-app').hidden = false; });
+$('install').onclick = () => { prompt_?.prompt(); $('st-app').hidden = true; };
 if (!location.hash && innerWidth > 760 && db.songs.length) history.replaceState(null, '', '#' + encodeURIComponent([...db.songs].sort((a, b) => a.title.localeCompare(b.title))[0].id));
 route();
 drawAccount(); sync();
-music($('style').children[1], '♯ sharp');
+music($('style').children[1].firstElementChild, '♯');
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
